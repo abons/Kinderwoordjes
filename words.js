@@ -72,11 +72,12 @@ self.CATEGORIES = [
     ["baby", "1f476"], ["jongen", "1f466"], ["meisje", "1f467"], ["mama", "1f469"], ["papa", "1f468"],
     ["opa", "1f474"], ["oma", "1f475"],
   ] },
-  { id: "kleuren", naam: "Kleuren", img: "1f3a8", kleur: "#fff59d", woorden: [
+  // geenAlfabet: niet in de letterspelletjes (een gekleurd rondje of vormpje zegt niet welk woord het is)
+  { id: "kleuren", naam: "Kleuren", geenAlfabet: true, img: "1f3a8", kleur: "#fff59d", woorden: [
     ["rood", "1f534"], ["blauw", "1f535"], ["geel", "1f7e1"], ["groen", "1f7e2"], ["oranje", "1f7e0"],
     ["paars", "1f7e3"], ["bruin", "1f7e4"], ["zwart", "26ab"], ["wit", "26aa"],
   ] },
-  { id: "vormen", naam: "Vormen", img: "1f537", kleur: "#9fa8da", woorden: [
+  { id: "vormen", naam: "Vormen", geenAlfabet: true, img: "1f537", kleur: "#9fa8da", woorden: [
     ["cirkel", "1f535"], ["vierkant", "1f7e5"], ["driehoek", "1f53a"], ["ster", "2b50"], ["hart", "2764"],
     ["ruit", "1f537"],
   ] },
@@ -91,8 +92,17 @@ self.CATEGORIES = [
     ["bouwvakker", "1f477"],
   ] },
   // opVolgorde: niet schudden, zodat je kunt meetellen
-  { id: "getallen", naam: "Tellen", img: "33-20e3", kleur: "#90caf9", opVolgorde: true, woorden: [
+  { id: "getallen", naam: "Tellen", img: "33-20e3", kleur: "#90caf9", opVolgorde: true, geenAlfabet: true, woorden: [
     ["één", "31-20e3"], ["twee", "32-20e3"], ["drie", "33-20e3"], ["vier", "34-20e3"], ["vijf", "35-20e3"],
     ["zes", "36-20e3"], ["zeven", "37-20e3"], ["acht", "38-20e3"], ["negen", "39-20e3"], ["tien", "1f51f"],
   ] },
+];
+
+/* De twee letterspelletjes, als tegels achter de categorieën. Ze gebruiken alle woorden behalve die van een
+ * categorie met geenAlfabet, en geen woord dat met "ij" begint (in groep 1-2 een eigen klank).
+ * Spel 1 (letter): bij een plaatje uit drie letters de beginletter kiezen. Spel 2 (plaatje): bij een letter
+ * uit drie plaatjes het plaatje kiezen dat ermee begint. Pas bij goed gaat het verder. */
+self.SPELLETJES = [
+  { id: "letter", naam: "Welke letter?", img: "1f524", kleur: "#80deea" },
+  { id: "plaatje", naam: "Welk plaatje?", img: "1f5bc", kleur: "#ce93d8" },
 ];

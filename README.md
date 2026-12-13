@@ -9,6 +9,16 @@ praten, dan gaat één tik meteen verder. Eén knop (het huisje) brengt je terug
 net als de terugknop van Android. In de geïnstalleerde app (schermvullend) sluit één keer terug op
 het beginscherm de app niet: daarvoor moet je twee keer terug zonder tik ertussen.
 
+Achter de categorieën staan twee **letterspelletjes** (kleine letters, zoals in groep 1-2):
+
+- **Welke letter?** Je ziet een plaatje (en hoort het woord) en kiest uit drie letters de beginletter.
+- **Welk plaatje?** Je ziet een letter en kiest uit drie plaatjes het plaatje dat ermee begint; een
+  tik op een plaatje zegt ook het woord.
+
+Fout schudt en grijst die keuze uit; pas bij goed verschijnt het woord, zegt het toestel "a van appel"
+en komt het volgende. Ze gebruiken alle woorden behalve Kleuren, Vormen en Tellen (`geenAlfabet` in
+`words.js`) en woorden die met "ij" beginnen.
+
 Net zo licht als de zusterapps: gewone HTML + JavaScript, **geen framework, geen build-stap en geen
 runtime-afhankelijkheden**. Na het eerste bezoek werkt alles offline, want de service worker zet de
 hele app en alle plaatjes in de cache.
@@ -74,7 +84,7 @@ Lokaal werkt dezelfde sleutel via `android/local.properties` (`RELEASE_STORE_FIL
   behalve bij `opVolgorde`), eerst kijken en dan horen (tik 1 zegt, tik 2 gaat verder), het
   voorlezen (Web Speech API, `nl-NL`, met een aan/uit-knop op het beginscherm) en een korte
   tik-drempel zodat wild tikken niet door de woorden raast.
-- `words.js`: alle categorieën en woorden. `sw.js` leest dit bestand ook in, om alle plaatjes
+- `words.js`: alle categorieën en woorden, en de tegels van de letterspelletjes (`SPELLETJES`). `sw.js` leest dit bestand ook in, om alle plaatjes
   vooraf te cachen.
 - `sw.js`: een cache-first service worker. ⚠️ **Verhoog `VERSION` bij elke wijziging**, anders
   houden terugkerende bezoekers de oude versie.
@@ -82,8 +92,9 @@ Lokaal werkt dezelfde sleutel via `android/local.properties` (`RELEASE_STORE_FIL
 - `scripts/copy-emoji.mjs`: kopieert de plaatjes die `words.js` noemt uit het npm-pakket
   `@twemoji/svg` (`npm pack @twemoji/svg && tar xzf twemoji-svg-*.tgz && node scripts/copy-emoji.mjs package`).
 - `android/`: de native Android-app. `MainActivity.kt` (schermen, aanraken, voorlezen, terug,
-  schermvullend), `Views.kt` (tegelraster, knoppen, kaartmaat), `Rij.kt` (de volgorde) en
-  `Woorden.kt` (inlezen). De plaatjes (`res/drawable/e_*.xml`), het icoon en `assets/woorden.json`
+  schermvullend), `Views.kt` (tegelraster, knoppen, kaart- en spelmaat), `Rij.kt` (de volgorde),
+  `Alfabet.kt` (de rondes van de letterspelletjes) en `Woorden.kt` (inlezen). De plaatjes
+  (`res/drawable/e_*.xml`), het icoon, `assets/woorden.json` en `assets/spelletjes.json`
   zijn **gegenereerd** door `scripts/android-assets.mjs` uit `words.js`, `img/` en `icon.svg`; CI
   faalt als ze achterlopen.
 - `scripts/make-icons.mjs`: rendert `icon.svg` naar PNG (`NODE_PATH=$(npm root -g) node scripts/make-icons.mjs`).

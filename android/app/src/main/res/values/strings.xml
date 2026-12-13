@@ -5,4 +5,5 @@
     <string name="voorlezen_aan">Voorlezen staat aan</string>
     <string name="voorlezen_uit">Voorlezen staat uit</string>
     <string name="terug">Terug naar de categorieën</string>
+    <string name="letter">letter %1$s</string>
 </resources>

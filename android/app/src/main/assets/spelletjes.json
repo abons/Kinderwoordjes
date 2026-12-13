@@ -1,0 +1,14 @@
+[
+ {
+  "id": "letter",
+  "naam": "Welke letter?",
+  "img": "e_1f524",
+  "kleur": "#80deea"
+ },
+ {
+  "id": "plaatje",
+  "naam": "Welk plaatje?",
+  "img": "e_1f5bc",
+  "kleur": "#ce93d8"
+ }
+]

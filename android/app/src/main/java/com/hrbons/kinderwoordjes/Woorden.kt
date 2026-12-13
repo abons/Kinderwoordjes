@@ -12,7 +12,12 @@ data class Categorie(
     /** Niet schudden, zodat je kunt meetellen. */
     val opVolgorde: Boolean,
     val woorden: List<Woord>,
+    /** Doet mee in de letterspelletjes (niet: kleuren, vormen, tellen; een rondje zegt niet welk woord het is). */
+    val alfabet: Boolean = true,
 )
+
+/** Een tegel voor een letterspelletje: "letter" (beginletter kiezen) of "plaatje" (plaatje bij een letter). */
+data class Spelletje(val id: String, val naam: String, val plaatje: String, val kleur: Int)
 
 /**
  * Leest assets/woorden.json, dat scripts/android-assets.mjs uit de words.js van de web-app maakt.
@@ -33,7 +38,17 @@ object Woorden {
                     val paar = w.getJSONArray(j)
                     Woord(paar.getString(0), paar.getString(1))
                 },
+                alfabet = c.optBoolean("alfabet", true),
             )
+        }
+    }
+
+    /** Leest assets/spelletjes.json, ook gemaakt door scripts/android-assets.mjs (uit SPELLETJES in words.js). */
+    fun leesSpelletjes(json: String): List<Spelletje> {
+        val lijst = JSONArray(json)
+        return (0 until lijst.length()).map { i ->
+            val s = lijst.getJSONObject(i)
+            Spelletje(s.getString("id"), s.getString("naam"), s.getString("img"), kleur(s.getString("kleur")))
         }
     }
 

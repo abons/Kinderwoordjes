@@ -1,8 +1,8 @@
 /* Cache-first service worker: de hele app plus alle plaatjes gaan bij installatie in de cache, dus alles
  * werkt offline. Verhoog VERSION bij elke wijziging, anders houden terugkerende bezoekers de oude versie. */
-const VERSION = "v11";
+const VERSION = "v12";
 importScripts("words.js");
-const IMGS = [...new Set(self.CATEGORIES.flatMap((c) => [c.img, ...c.woorden.map((w) => w[1])]))].map((c) => `img/${c}.svg`);
+const IMGS = [...new Set([...self.CATEGORIES.flatMap((c) => [c.img, ...c.woorden.map((w) => w[1])]), ...self.SPELLETJES.map((s) => s.img)])].map((c) => `img/${c}.svg`);
 const SHELL = ["./", "index.html", "app.js", "words.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", ...IMGS];
 
 self.addEventListener("install", (e) => {

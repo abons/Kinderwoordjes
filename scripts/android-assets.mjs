@@ -5,8 +5,9 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url)); // .pathname geeft op Windows /E:/...
 const main = join(root, "android/app/src/main");
 const ctx = { self: {} };
 vm.runInNewContext(readFileSync(join(root, "words.js"), "utf8"), ctx);
@@ -83,7 +84,7 @@ ${binnen}
 const drawable = join(main, "res/drawable");
 mkdirSync(drawable, { recursive: true });
 for (const f of readdirSync(drawable)) if (f.startsWith("e_")) rmSync(join(drawable, f));
-const codes = new Set(cats.flatMap((c) => [c.img, ...c.woorden.map((w) => w[1])]));
+const codes = new Set([...cats.flatMap((c) => [c.img, ...c.woorden.map((w) => w[1])]), ...ctx.self.SPELLETJES.map((s) => s.img)]);
 for (const code of codes) {
   const svg = readFileSync(join(root, "img", code + ".svg"), "utf8");
   if (!svg.includes('viewBox="0 0 36 36"')) throw new Error(code + ": viewBox is niet 0 0 36 36");
@@ -113,8 +114,10 @@ writeFileSync(join(main, "res/values/ic_launcher_background.xml"), `<?xml versio
 // 3. Woorden, met de resourcenaam van elk plaatje
 mkdirSync(join(main, "assets"), { recursive: true });
 const json = cats.map((c) => ({
-  naam: c.naam, img: resNaam(c.img), kleur: c.kleur, opVolgorde: !!c.opVolgorde,
+  naam: c.naam, img: resNaam(c.img), kleur: c.kleur, opVolgorde: !!c.opVolgorde, alfabet: !c.geenAlfabet,
   woorden: c.woorden.map(([w, img]) => [w, resNaam(img)]),
 }));
 writeFileSync(join(main, "assets/woorden.json"), JSON.stringify(json, null, 1) + "\n");
+const spelletjes = ctx.self.SPELLETJES.map((s) => ({ id: s.id, naam: s.naam, img: resNaam(s.img), kleur: s.kleur }));
+writeFileSync(join(main, "assets/spelletjes.json"), JSON.stringify(spelletjes, null, 1) + "\n");
 console.log(`${cats.length} categorieën, ${codes.size} plaatjes, icoon`);

@@ -119,8 +119,9 @@ function volgende() {
   }
   toon();
 }
+const opScherm = () => !home.classList.contains("on"); // op de kaart of in een spelletje
 function start(cat) {
-  if (kaart.classList.contains("on")) return; // twee vingers op twee tegels: maar één keer pushState
+  if (opScherm()) return; // twee vingers op twee tegels: maar één keer pushState
   huidig = cat; rij = cat.opVolgorde ? cat.woorden : schud(cat.woorden); pos = 0; laatste = Date.now();
   spraakKapot = false; missers = 0;
   kaart.classList.remove("druk");
@@ -132,7 +133,8 @@ function start(cat) {
 function naarHome() {
   terugBezig = false;
   window.speechSynthesis?.cancel();
-  kaart.classList.remove("on"); home.classList.add("on");
+  rondeNr++; // een wachtende volgende ronde vervalt
+  kaart.classList.remove("on"); spel.classList.remove("on"); home.classList.add("on");
 }
 
 kaart.addEventListener("pointerdown", (e) => {
@@ -148,11 +150,12 @@ kaart.addEventListener("pointerup", los);
 kaart.addEventListener("pointercancel", los);
 kaart.addEventListener("click", (e) => { if (!isGhost() && !e.target.closest("#terug")) tik(); });
 function terug() {
-  if (!kaart.classList.contains("on") || terugBezig) return; // history.back() is async: dubbeltik zou de app verlaten
+  if (!opScherm() || terugBezig) return; // history.back() is async: dubbeltik zou de app verlaten
   terugBezig = true;
   history.back();
 }
 opTik($("terug"), terug);
+opTik($("spelTerug"), terug);
 // Ook de terugknop van Android brengt je naar de categorieën. Na een herlaadbeurt op de kaart staat de
 // oude state er nog; die wissen we, anders doet de volgende terug-druk zichtbaar niets.
 if (history.state?.kaart) history.replaceState(null, "");
@@ -167,6 +170,7 @@ const bewaak = () => { if (alsApp && history.state === null) history.pushState({
 document.addEventListener("pointerdown", bewaak, true);
 document.addEventListener("keydown", bewaak, true);
 document.addEventListener("keydown", (e) => {
+  if (spel.classList.contains("on") && (e.key === "Escape" || e.key === "Backspace")) { e.preventDefault(); return terug(); }
   if (!kaart.classList.contains("on") || e.repeat) return; // ingedrukt houden raast niet door de woorden
   if (e.target === $("terug") && (e.key === " " || e.key === "Enter")) return; // laat de knop zelf naar huis gaan
   if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); terug(); }
@@ -176,15 +180,103 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("touchstart", () => {}, { passive: true }); // laat :active werken op iOS
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 
+// ---- letterspelletjes ----
+// Spel 1 ("letter"): bij een plaatje uit drie letters de beginletter kiezen. Spel 2 ("plaatje"): bij een letter
+// uit drie plaatjes het plaatje kiezen dat ermee begint. Fout schudt en grijst die keuze uit; pas bij goed gaat
+// het (na het woord en "a van appel") verder. Kleine letters, zoals in groep 1-2.
+const spel = $("spel"), vraag = $("vraag"), antwoord = $("antwoord"), keuzes = $("keuzes");
+const beginLetter = (w) => w[0].toLowerCase();
+const ALFABET = (() => {
+  const gezien = new Set(), lijst = [];
+  for (const c of self.CATEGORIES) if (!c.geenAlfabet) for (const [w, img] of c.woorden) {
+    if (gezien.has(w) || /^ij/i.test(w) || !/^[a-z]/i.test(w)) continue; // dubbel (ster, ballon…), ij, één
+    gezien.add(w); lijst.push([w, img]);
+  }
+  return lijst;
+})();
+const LETTERS = [...new Set(ALFABET.map(([w]) => beginLetter(w)))].sort();
+// Trekt geschud uit items, en na de laatste opnieuw geschud zonder dezelfde twee keer achter elkaar (als Rij).
+function stapel(items) {
+  let rij = schud(items), pos = 0;
+  return () => {
+    if (pos >= rij.length) {
+      const vorige = rij[rij.length - 1];
+      rij = schud(items); pos = 0;
+      if (rij.length > 1 && rij[0] === vorige) rij.push(rij.shift());
+    }
+    return rij[pos++];
+  };
+}
+const anders = (lijst, n, niet) => schud(lijst.filter((x) => !niet.includes(x))).slice(0, n);
+const perLetter = new Map(LETTERS.map((l) => [l, stapel(ALFABET.filter(([w]) => beginLetter(w) === l))]));
+let spelId = null, trek = null, ronde = null, rondeNr = 0, opgelost = false;
+
+function startSpel(s) {
+  if (opScherm()) return;
+  spelId = s.id;
+  // spel 1 trekt woorden, spel 2 letters: anders komen s en k (veel woorden) veel vaker dan de andere letters
+  trek = stapel(spelId === "letter" ? ALFABET : LETTERS);
+  spraakKapot = false; missers = 0; laatste = Date.now();
+  home.classList.remove("on"); spel.classList.add("on");
+  bewaak();
+  history.pushState({ kaart: true }, "");
+  nieuweRonde();
+}
+function nieuweRonde() {
+  stil();
+  rondeNr++; opgelost = false;
+  if (spelId === "letter") {
+    const [w, img] = trek(), l = beginLetter(w);
+    ronde = { woord: w, img, letter: l, keuzes: schud([l, ...anders(LETTERS, 2, [l])]) };
+    vraag.innerHTML = `<img src="img/${img}.svg" alt="">`;
+    keuzes.innerHTML = ronde.keuzes.map((k) => `<button class="keuze" aria-label="letter ${k}">${k}</button>`).join("");
+  } else {
+    const l = trek(), [w, img] = perLetter.get(l)();
+    // twee andere plaatjes, elk met een andere beginletter, dus precies één goed antwoord
+    const fout = anders(LETTERS, 2, [l]).map((x) => perLetter.get(x)());
+    ronde = { woord: w, img, letter: l, keuzes: schud([[w, img], ...fout]) };
+    vraag.innerHTML = `<div class="letter">${l}</div>`;
+    keuzes.innerHTML = ronde.keuzes.map(([kw, ki]) => `<button class="keuze" aria-label="${kw}"><img src="img/${ki}.svg" alt=""></button>`).join("");
+  }
+  antwoord.textContent = "";
+  [...keuzes.children].forEach((b, i) => opTik(b, () => kies(i, b)));
+  for (const el of [vraag, keuzes]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  zegVraag();
+  if (spelId === "plaatje") ronde.keuzes.forEach(([, ki]) => laad(ki));
+}
+// Spel 1 zegt het woord bij het plaatje, spel 2 de letter. Een tik op de vraag zegt het nog eens.
+const zegVraag = () => zeg(spelId === "letter" ? ronde.woord : "de " + ronde.letter);
+opTik(vraag, () => { if (!opgelost && tikMag()) { animeerEen(vraag.firstElementChild, "zeg"); zegVraag(); } });
+function animeerEen(el, naam) { if (!el) return; el.classList.remove("pop", "zeg"); void el.offsetWidth; el.classList.add(naam); }
+function kies(i, b) {
+  if (opgelost || b.classList.contains("fout") || !tikMag()) return;
+  const k = ronde.keuzes[i];
+  const goed = spelId === "letter" ? k === ronde.letter : k[0] === ronde.woord;
+  if (!goed) {
+    b.classList.add("fout");
+    if (spelId === "plaatje") zeg(k[0]); // het woord van het verkeerde plaatje horen helpt: "banaan" begint niet met a
+    return;
+  }
+  opgelost = true;
+  b.classList.add("goed");
+  antwoord.innerHTML = `<b>${ronde.woord[0]}</b>${ronde.woord.slice(1)}`;
+  animeerEen(antwoord, "pop");
+  zeg(`${ronde.letter} van ${ronde.woord}`);
+  const nr = rondeNr;
+  setTimeout(() => { if (nr === rondeNr && spel.classList.contains("on")) nieuweRonde(); }, kanPraten() ? 2400 : 1500);
+}
+
 const cats = $("cats");
-for (const cat of self.CATEGORIES) {
+function tegel(item, fn) {
   const b = document.createElement("button");
   b.className = "cat";
-  b.style.background = cat.kleur;
-  b.innerHTML = `<img src="img/${cat.img}.svg" alt=""><span>${cat.naam}</span>`;
-  opTik(b, () => start(cat));
+  b.style.background = item.kleur;
+  b.innerHTML = `<img src="img/${item.img}.svg" alt=""><span>${item.naam}</span>`;
+  opTik(b, fn);
   cats.append(b);
 }
+for (const cat of self.CATEGORIES) tegel(cat, () => start(cat));
+for (const s of self.SPELLETJES) tegel(s, () => startSpel(s));
 
 // Installeren als app: Chrome/Edge geven een eigen prompt (beforeinstallprompt), iOS niet, daar leggen we het uit.
 const installeer = $("installeer");

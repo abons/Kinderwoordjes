@@ -1,10 +1,14 @@
 package com.hrbons.kinderwoordjes
 
+import android.animation.ObjectAnimator
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -58,6 +62,29 @@ class MainActivity : Activity() {
     private var laatste = 0L
     private val opKaart get() = kaart.visibility == View.VISIBLE
 
+    // letterspelletjes (zie Alfabet)
+    private lateinit var spelletjes: List<Spelletje>
+    private val alfabet by lazy { Alfabet(categorieen) }
+    private lateinit var spel: SpelLayout
+    private lateinit var vraag: FrameLayout
+    private lateinit var vraagPlaatje: ImageView
+    private lateinit var vraagLetter: TextView
+    private lateinit var antwoord: TextView
+    private lateinit var keuzeRij: LinearLayout
+    private val keuzeVlakken = ArrayList<FrameLayout>()
+    private val keuzeLetters = ArrayList<TextView>()
+    private val keuzePlaatjes = ArrayList<ImageView>()
+    private var spelId = ""
+    private var letterRonde: Alfabet.LetterRonde? = null
+    private var plaatjeRonde: Alfabet.PlaatjeRonde? = null
+    private var opgelost = false
+    private val fout = BooleanArray(3)
+    private var rondeNr = 0
+    private var antwoordBreed = 0
+    private var antwoordMaat = 0f
+    private val opSpel get() = spel.visibility == View.VISIBLE
+    private val opScherm get() = opKaart || opSpel
+
     private val prefs by lazy { getSharedPreferences("woordjes", MODE_PRIVATE) }
     private var geluidAan = true
     private var tts: TextToSpeech? = null
@@ -68,11 +95,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         categorieen = Woorden.lees(assets.open("woorden.json").bufferedReader().use { it.readText() })
+        spelletjes = Woorden.leesSpelletjes(assets.open("spelletjes.json").bufferedReader().use { it.readText() })
         geluidAan = prefs.getBoolean("geluid", true)
         volumeControlStream = AudioManager.STREAM_MUSIC
 
         scherm = FrameLayout(this).apply { setBackgroundColor(achtergrond) }
         bouwKaart()
+        bouwSpel()
         bouwHome()
         setContentView(scherm)
         randen()
@@ -89,7 +118,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() = terug() // bewust geen super: dat zou de app sluiten
 
     private fun terug() {
-        if (opKaart) naarHome()
+        if (opScherm) naarHome()
     }
 
     // ---- schermen ----
@@ -120,7 +149,8 @@ class MainActivity : Activity() {
         }
         val raster = Raster(this).apply { setPadding(dp(16f), dp(12f), dp(16f), dp(24f)) }
         val labelMaat = (breed * 0.05f).coerceIn(px(20f), px(28f))
-        for (cat in categorieen) raster.addView(tegel(cat, labelMaat))
+        for (cat in categorieen) raster.addView(tegel(cat.naam, cat.plaatje, cat.kleur, labelMaat) { start(cat) })
+        for (s in spelletjes) raster.addView(tegel(s.naam, s.plaatje, s.kleur, labelMaat) { startSpel(s) })
         val lijst = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -137,23 +167,23 @@ class MainActivity : Activity() {
         scherm.addView(nieuw, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
-    private fun tegel(cat: Categorie, labelMaat: Float) = LinearLayout(this).apply {
+    private fun tegel(naam: String, plaatje: String, kleur: Int, labelMaat: Float, actie: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        background = vlak(cat.kleur, 28f)
+        background = vlak(kleur, 28f)
         setPadding(dp(8f), dp(14f), dp(8f), dp(12f + 6f))
-        addView(Vierkant(context, 0.7f, dp(130f)).apply { setImageResource(plaatjeId(cat.plaatje)) },
+        addView(Vierkant(context, 0.7f, dp(130f)).apply { setImageResource(plaatjeId(plaatje)) },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(TextView(context).apply {
-            text = cat.naam
+            text = naam
             typeface = letter
             paintFlags = paintFlags or Paint.FAKE_BOLD_TEXT_FLAG
             gravity = Gravity.CENTER
             setTextColor(tekstKleur)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, labelMaat)
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8f) })
-        contentDescription = cat.naam
-        opTik { start(cat) }
+        contentDescription = naam
+        opTik(actie)
     }
 
     private fun bouwKaart() {
@@ -172,17 +202,10 @@ class MainActivity : Activity() {
             addView(plaatje, LinearLayout.LayoutParams(0, 0))
             addView(woord, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        val huisje = ImageView(this).apply {
-            setImageResource(plaatjeId("e_1f3e0"))
-            background = vlak(wit, 36f, 4f)
-            setPadding(dp(14f), dp(14f), dp(14f), dp(18f))
-            contentDescription = getString(R.string.terug)
-            opTik { terug() }
-        }
         kaart = KaartLayout(this, plaatje) { w, h -> pasWoord(w, h) }.apply {
             visibility = View.GONE
             addView(midden, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
-            addView(huisje, FrameLayout.LayoutParams(dp(72f), dp(76f)).apply { leftMargin = dp(14f); topMargin = dp(14f) })
+            addView(huisje(), huisjePlek())
             // De kaart reageert al bij het neerzetten van de (eerste) vinger: lang ingedrukt houden of een
             // tweede vinger maakt dan niets meer uit. Het huisje vangt zijn eigen aanraking af.
             setOnTouchListener { _, e ->
@@ -192,6 +215,186 @@ class MainActivity : Activity() {
             setOnClickListener { tik() } // TalkBack
         }
         scherm.addView(kaart, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private fun huisje() = ImageView(this).apply {
+        setImageResource(plaatjeId("e_1f3e0"))
+        background = vlak(wit, 36f, 4f)
+        setPadding(dp(14f), dp(14f), dp(14f), dp(18f))
+        contentDescription = getString(R.string.terug)
+        opTik { terug() }
+    }
+
+    private fun huisjePlek() = FrameLayout.LayoutParams(dp(72f), dp(76f)).apply { leftMargin = dp(14f); topMargin = dp(14f) }
+
+    private fun TextView.kinderletter() {
+        typeface = letter
+        paintFlags = paintFlags or Paint.FAKE_BOLD_TEXT_FLAG
+        gravity = Gravity.CENTER
+        setTextColor(tekstKleur)
+        maxLines = 1
+        includeFontPadding = false
+    }
+
+    // ---- letterspelletjes ----
+    // Spel 1 ("letter"): bij een plaatje uit drie letters de beginletter kiezen. Spel 2 ("plaatje"): bij een
+    // letter uit drie plaatjes het plaatje dat ermee begint. Fout schudt en grijst die keuze uit; pas bij goed
+    // gaat het (na "a van appel") verder. Net als in de web-app.
+
+    private fun bouwSpel() {
+        vraagPlaatje = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        vraagLetter = TextView(this).apply {
+            kinderletter()
+            background = vlak(wit, 1000f) // een rondje, met de platte schaduw
+            setPadding(0, 0, 0, dp(6f))
+        }
+        vraag = FrameLayout(this).apply {
+            addView(vraagPlaatje, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(vraagLetter, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            opTik { if (!opgelost && tikMag()) { wiebel(this); zegVraag() } } // nog eens horen
+        }
+        antwoord = TextView(this).apply { kinderletter(); letterSpacing = 0.02f }
+        keuzeRij = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in 0 until 3) {
+            val tekst = TextView(this).apply { kinderletter(); setPadding(0, 0, 0, dp(6f)) }
+            val beeld = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_XY; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            val knop = FrameLayout(this).apply {
+                addView(tekst, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                addView(beeld, FrameLayout.LayoutParams(0, 0, Gravity.CENTER).apply { bottomMargin = dp(6f) })
+                opTik { kies(i) }
+            }
+            keuzeLetters += tekst; keuzePlaatjes += beeld; keuzeVlakken += knop
+            keuzeRij.addView(knop, LinearLayout.LayoutParams(0, 0).apply { if (i > 0) leftMargin = dp(20f) })
+        }
+        val midden = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(vraag, LinearLayout.LayoutParams(0, 0))
+            addView(antwoord, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(12f); bottomMargin = dp(12f) })
+            addView(keuzeRij, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+        spel = SpelLayout(this, vraag, keuzeVlakken) { v, k, w ->
+            vraagLetter.setTextSize(TypedValue.COMPLEX_UNIT_PX, v * 0.6f)
+            for (t in keuzeLetters) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, k * 0.6f)
+            for (b in keuzePlaatjes) { b.layoutParams.width = (k * 0.76f).toInt(); b.layoutParams.height = (k * 0.76f).toInt() }
+            antwoordBreed = w
+            antwoordMaat = (w * 0.10f).coerceIn(dp(36f).toFloat(), dp(80f).toFloat())
+            pasAntwoord()
+        }.apply {
+            visibility = View.GONE
+            addView(midden, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+            addView(huisje(), huisjePlek())
+        }
+        scherm.addView(spel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    /** Het woord onder de vraag, zo groot als past (zoals pasWoord). */
+    private fun pasAntwoord() {
+        if (antwoordBreed <= 0) return
+        var maat = antwoordMaat
+        val ruimte = antwoordBreed - dp(32f)
+        val nodig = TextPaint(antwoord.paint).apply { textSize = maat }.measureText(antwoord.text.toString())
+        if (nodig > ruimte) maat *= ruimte / nodig
+        antwoord.setTextSize(TypedValue.COMPLEX_UNIT_PX, maat)
+    }
+
+    private fun startSpel(s: Spelletje) {
+        if (opScherm) return // twee vingers op twee tegels
+        spelId = s.id
+        herstelStem()
+        laatste = SystemClock.uptimeMillis()
+        home?.visibility = View.GONE
+        spel.visibility = View.VISIBLE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        nieuweRonde()
+    }
+
+    private fun nieuweRonde() {
+        tts?.stop()
+        rondeNr++
+        opgelost = false
+        fout.fill(false)
+        val letterSpel = spelId == "letter"
+        if (letterSpel) {
+            val r = alfabet.letterRonde()
+            letterRonde = r
+            vraagPlaatje.setImageResource(plaatjeId(r.woord.plaatje))
+            r.keuzes.forEachIndexed { i, l ->
+                keuzeLetters[i].text = l.toString()
+                keuzeVlakken[i].contentDescription = getString(R.string.letter, l.toString())
+            }
+        } else {
+            val r = alfabet.plaatjeRonde()
+            plaatjeRonde = r
+            vraagLetter.text = r.letter.toString()
+            r.keuzes.forEachIndexed { i, w ->
+                keuzePlaatjes[i].setImageResource(plaatjeId(w.plaatje))
+                keuzeVlakken[i].contentDescription = w.tekst
+            }
+        }
+        vraagPlaatje.visibility = if (letterSpel) View.VISIBLE else View.GONE
+        vraagLetter.visibility = if (letterSpel) View.GONE else View.VISIBLE
+        for (i in 0 until 3) {
+            keuzeLetters[i].visibility = if (letterSpel) View.VISIBLE else View.GONE
+            keuzePlaatjes[i].visibility = if (letterSpel) View.GONE else View.VISIBLE
+            keuzeVlakken[i].apply { animate().cancel(); background = vlak(wit, 24f); alpha = 1f; translationX = 0f }
+        }
+        antwoord.text = ""
+        for (v in listOf(vraag, keuzeRij)) pop(v)
+        zegVraag()
+    }
+
+    /** Spel 1 zegt het woord bij het plaatje, spel 2 de letter. */
+    private fun zegVraag() {
+        if (!kanPraten) return
+        if (spelId == "letter") letterRonde?.let { zeg(it.woord.tekst) } else plaatjeRonde?.let { zeg("de ${it.letter}") }
+    }
+
+    private fun kies(i: Int) {
+        if (!opSpel || opgelost || fout[i] || !tikMag()) return
+        val (letter, woord, goed) = if (spelId == "letter") {
+            val r = letterRonde ?: return
+            Triple(r.letter, r.woord, r.keuzes[i] == r.letter)
+        } else {
+            val r = plaatjeRonde ?: return
+            Triple(r.letter, r.woord, r.keuzes[i] == r.woord)
+        }
+        val knop = keuzeVlakken[i]
+        if (!goed) {
+            fout[i] = true
+            // schudden en dan uitgrijzen; twee losse animaties en geen keten van withEndAction, want die
+            // bleef met animaties uit (animator_duration_scale 0, testmobiel) halverwege steken
+            val d = dp(10f).toFloat()
+            ObjectAnimator.ofFloat(knop, View.TRANSLATION_X, 0f, -d, d, -d * 0.6f, d * 0.6f, 0f).setDuration(400).start()
+            knop.animate().alpha(0.3f).setStartDelay(400).setDuration(300).start()
+            // het woord van het verkeerde plaatje horen helpt: "banaan" begint niet met a
+            if (spelId == "plaatje" && kanPraten) plaatjeRonde?.let { zeg(it.keuzes[i].tekst) }
+            return
+        }
+        opgelost = true
+        knop.background = vlak(0xFFA5D6A7.toInt(), 24f)
+        pop(knop)
+        antwoord.text = SpannableString(woord.tekst).apply {
+            setSpan(ForegroundColorSpan(0xFF2E7D32.toInt()), 0, 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        pasAntwoord()
+        pop(antwoord)
+        val praat = kanPraten && zeg("$letter van ${woord.tekst}")
+        val nr = rondeNr
+        spel.postDelayed({ if (nr == rondeNr && opSpel) nieuweRonde() }, if (praat) 2400L else 1500L)
+    }
+
+    private fun pop(v: View) {
+        v.animate().cancel()
+        v.scaleX = 0.6f; v.scaleY = 0.6f; v.alpha = 0.5f
+        v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(0).setDuration(350).setInterpolator(OvershootInterpolator(2f)).start()
+    }
+
+    private fun wiebel(v: View) {
+        v.animate().cancel()
+        v.animate().scaleX(1.1f).scaleY(1.1f).rotation(-4f).setDuration(140).withEndAction {
+            v.animate().scaleX(1f).scaleY(1f).rotation(0f).setDuration(200).start()
+        }.start()
     }
 
     /** clamp(44px, 13vw, 110px) zoals de web-app, en kleiner als een lang woord anders niet past. */
@@ -210,16 +413,9 @@ class MainActivity : Activity() {
     }
 
     private fun start(cat: Categorie) {
-        if (opKaart) return // twee vingers op twee tegels
+        if (opScherm) return // twee vingers op twee tegels
         rij = Rij(cat.woorden, cat.opVolgorde)
-        // Was de stem kapot of nog niet Nederlands (bv. stem werd net gedownload)? Bij elke categorie
-        // opnieuw proberen, anders blijft hij stil tot de app opnieuw start.
-        if (spraakKapot || !stemOk) {
-            tts?.shutdown()
-            spraakKapot = false
-            stemOk = false
-            startStem()
-        }
+        herstelStem()
         laatste = SystemClock.uptimeMillis()
         home?.visibility = View.GONE
         kaart.visibility = View.VISIBLE
@@ -227,9 +423,22 @@ class MainActivity : Activity() {
         toon()
     }
 
+    // Was de stem kapot of nog niet Nederlands (bv. stem werd net gedownload)? Bij elke categorie en elk
+    // spelletje opnieuw proberen, anders blijft hij stil tot de app opnieuw start.
+    private fun herstelStem() {
+        if (spraakKapot || !stemOk) {
+            tts?.shutdown()
+            spraakKapot = false
+            stemOk = false
+            startStem()
+        }
+    }
+
     private fun naarHome() {
         tts?.stop()
+        rondeNr++ // een wachtende volgende ronde vervalt
         kaart.visibility = View.GONE
+        spel.visibility = View.GONE
         home?.visibility = View.VISIBLE
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -242,7 +451,7 @@ class MainActivity : Activity() {
         for (v in listOf(plaatje, woord)) {
             v.animate().cancel()
             v.scaleX = 0.4f; v.scaleY = 0.4f; v.alpha = 0f
-            v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(350).setInterpolator(OvershootInterpolator(2f)).start()
+            v.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(0).setDuration(350).setInterpolator(OvershootInterpolator(2f)).start()
         }
         gezegd = false
     }

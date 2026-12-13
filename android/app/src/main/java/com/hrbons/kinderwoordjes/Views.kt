@@ -112,6 +112,33 @@ class Raster(context: Context) : ViewGroup(context) {
 }
 
 /**
+ * Het scherm van een letterspelletje, met de maten van #spel in de web-app: staand is de vraag
+ * min(58% breed, 38% hoog) en een keuze min(27% breed, 19% hoog), liggend 40% hoog en min(16% breed, 26% hoog).
+ * [bijMaat] krijgt de vraagmaat en de keuzemaat en zet daarmee de tekstgroottes.
+ */
+class SpelLayout(
+    context: Context,
+    private val vraag: View,
+    private val keuzes: List<View>,
+    private val bijMaat: (vraag: Int, keuze: Int, breed: Int) -> Unit,
+) : FrameLayout(context) {
+    private var vorige = Triple(0, 0, 0)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        val h = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom
+        val liggend = w > h
+        val v = (if (liggend) h * 0.40f else min(w * 0.58f, h * 0.38f)).toInt()
+        val k = (if (liggend) min(w * 0.16f, h * 0.26f) else min(w * 0.27f, h * 0.19f)).toInt()
+        vraag.layoutParams.width = v
+        vraag.layoutParams.height = v
+        for (c in keuzes) { c.layoutParams.width = k; c.layoutParams.height = k + dp(6f) } // + de platte schaduw
+        if (Triple(v, k, w) != vorige) { vorige = Triple(v, k, w); bijMaat(v, k, w) }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+}
+
+/**
  * De kaart: het plaatje is min(70% van de breedte, 55% van de hoogte), zoals in de web-app. Dat hangt
  * af van het hele scherm, dus het wordt hier gezet en niet in het plaatje zelf.
  */
