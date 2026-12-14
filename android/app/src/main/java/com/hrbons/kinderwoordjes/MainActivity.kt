@@ -80,6 +80,8 @@ class MainActivity : Activity() {
     private var opgelost = false
     private val fout = BooleanArray(3)
     private var rondeNr = 0
+    private var zichtbaar = false
+    private var rondeWacht = false
     private var antwoordBreed = 0
     private var antwoordMaat = 0f
     private val opSpel get() = spel.visibility == View.VISIBLE
@@ -381,7 +383,11 @@ class MainActivity : Activity() {
         pop(antwoord)
         val praat = kanPraten && zeg("$letter van ${woord.tekst}")
         val nr = rondeNr
-        spel.postDelayed({ if (nr == rondeNr && opSpel) nieuweRonde() }, if (praat) 2400L else 1500L)
+        spel.postDelayed({
+            if (nr != rondeNr || !opSpel) return@postDelayed
+            // app op de achtergrond: de volgende ronde (en zijn stem) pas in onStart
+            if (zichtbaar) nieuweRonde() else rondeWacht = true
+        }, if (praat) 2400L else 1500L)
     }
 
     private fun pop(v: View) {
@@ -518,8 +524,18 @@ class MainActivity : Activity() {
         return ok
     }
 
+    override fun onStart() {
+        super.onStart()
+        zichtbaar = true
+        if (rondeWacht) {
+            rondeWacht = false
+            if (opSpel && opgelost) nieuweRonde()
+        }
+    }
+
     override fun onStop() {
         super.onStop()
+        zichtbaar = false
         tts?.stop()
     }
 

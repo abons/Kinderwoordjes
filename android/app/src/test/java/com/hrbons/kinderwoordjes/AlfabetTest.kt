@@ -14,11 +14,13 @@ class AlfabetTest {
     private val categorieen = Woorden.lees(File(main, "assets/woorden.json").readText())
 
     @Test
-    fun geenKleurenVormenGetallenIjOfDubbel() {
+    fun geenKleurenVormenGetallenIjCOfDubbel() {
         val a = Alfabet(categorieen)
         val teksten = a.woorden.map { it.tekst }
         assertEquals(teksten.distinct(), teksten)
         assertFalse(teksten.any { it.startsWith("ij") })
+        assertFalse('c' in a.letters) // citroen, chocola, cadeau: klinkt als s, sj of k
+        for (weg in listOf("citroen", "chocola", "cadeau", "confetti")) assertFalse(weg, weg in teksten)
         for (weg in listOf("rood", "cirkel", "één", "twee")) assertFalse(weg, weg in teksten)
         assertTrue("hond" in teksten)
         assertTrue(a.letters.all { it in 'a'..'z' })

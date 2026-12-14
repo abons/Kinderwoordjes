@@ -7,13 +7,14 @@ import kotlin.random.Random
  * - [letterRonde]: een plaatje en drie letters, waarvan één de beginletter is;
  * - [plaatjeRonde]: een letter en drie plaatjes, waarvan precies één met die letter begint.
  * Woorden uit alle categorieën met [Categorie.alfabet], elk woord één keer, en niet de woorden die met "ij"
- * beginnen (in groep 1-2 een eigen klank) of met iets anders dan a-z (één). Kleine letters.
+ * beginnen (in groep 1-2 een eigen klank), met c (citroen, chocola, cadeau: klinkt als s, sj of k, dus k of s
+ * als afleider zou óók goed klinken) of met iets anders dan a-z (één). Kleine letters.
  * Puur, zodat het in een JVM-test draait.
  */
 class Alfabet(categorieen: List<Categorie>, private val random: Random = Random.Default) {
     val woorden: List<Woord> = categorieen.filter { it.alfabet }.flatMap { it.woorden }
         .distinctBy { it.tekst }
-        .filter { !it.tekst.startsWith("ij", ignoreCase = true) && it.tekst[0].lowercaseChar() in 'a'..'z' }
+        .filter { !it.tekst.startsWith("ij", ignoreCase = true) && it.tekst[0].lowercaseChar().let { c -> c in 'a'..'z' && c != 'c' } }
     val letters: List<Char> = woorden.map { letter(it) }.distinct().sorted()
 
     init {

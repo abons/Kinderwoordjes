@@ -17,7 +17,8 @@ Achter de categorieën staan twee **letterspelletjes** (kleine letters, zoals in
 
 Fout schudt en grijst die keuze uit; pas bij goed verschijnt het woord, zegt het toestel "a van appel"
 en komt het volgende. Ze gebruiken alle woorden behalve Kleuren, Vormen en Tellen (`geenAlfabet` in
-`words.js`) en woorden die met "ij" beginnen.
+`words.js`) en woorden die met "ij" of "c" beginnen (citroen, chocola en cadeau klinken als s, sj of
+k, dan klinkt een afleider k of s óók goed).
 
 Net zo licht als de zusterapps: gewone HTML + JavaScript, **geen framework, geen build-stap en geen
 runtime-afhankelijkheden**. Na het eerste bezoek werkt alles offline, want de service worker zet de

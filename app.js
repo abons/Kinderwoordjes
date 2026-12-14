@@ -189,7 +189,9 @@ const beginLetter = (w) => w[0].toLowerCase();
 const ALFABET = (() => {
   const gezien = new Set(), lijst = [];
   for (const c of self.CATEGORIES) if (!c.geenAlfabet) for (const [w, img] of c.woorden) {
-    if (gezien.has(w) || /^ij/i.test(w) || !/^[a-z]/i.test(w)) continue; // dubbel (ster, ballon…), ij, één
+    // dubbel (ster, ballon…), ij, één, en c: citroen/chocola/cadeau klinken als s, sj of k, dan klinkt een
+    // afleider k of s óók goed
+    if (gezien.has(w) || /^(ij|c)/i.test(w) || !/^[a-z]/i.test(w)) continue;
     gezien.add(w); lijst.push([w, img]);
   }
   return lijst;
@@ -263,7 +265,10 @@ function kies(i, b) {
   animeerEen(antwoord, "pop");
   zeg(`${ronde.letter} van ${ronde.woord}`);
   const nr = rondeNr;
-  setTimeout(() => { if (nr === rondeNr && spel.classList.contains("on")) nieuweRonde(); }, kanPraten() ? 2400 : 1500);
+  const verder = () => { if (nr === rondeNr && spel.classList.contains("on")) nieuweRonde(); };
+  // tabblad weg of telefoon op slot: de volgende ronde (en zijn stem) pas als je terugkomt
+  setTimeout(() => document.hidden ? document.addEventListener("visibilitychange", verder, { once: true }) : verder(),
+    kanPraten() ? 2400 : 1500);
 }
 
 const cats = $("cats");
