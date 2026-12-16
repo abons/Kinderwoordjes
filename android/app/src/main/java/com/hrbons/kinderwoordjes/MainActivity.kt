@@ -71,6 +71,7 @@ class MainActivity : Activity() {
     private lateinit var vraagLetter: TextView
     private lateinit var antwoord: TextView
     private lateinit var keuzeRij: LinearLayout
+    private lateinit var lof: LinearLayout // beloning: olifantje met ballon, rechtsonder
     private val keuzeVlakken = ArrayList<FrameLayout>()
     private val keuzeLetters = ArrayList<TextView>()
     private val keuzePlaatjes = ArrayList<ImageView>()
@@ -286,8 +287,37 @@ class MainActivity : Activity() {
             visibility = View.GONE
             addView(midden, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
             addView(huisje(), huisjePlek())
+            addView(bouwLof(), FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+                rightMargin = dp(12f); bottomMargin = dp(12f)
+            })
         }
         scherm.addView(spel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private fun bouwLof(): View {
+        val ballon = TextView(this).apply {
+            kinderletter()
+            text = getString(R.string.goed_gedaan)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTextColor(0xFF2E7D32.toInt())
+            background = vlak(wit, 18f)
+            setPadding(dp(14f), dp(8f), dp(14f), dp(10f))
+        }
+        val olifant = ImageView(this).apply {
+            setImageResource(plaatjeId("e_1f418"))
+            scaleType = ImageView.ScaleType.FIT_XY
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        lof = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+            visibility = View.GONE
+            isClickable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            addView(ballon, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { bottomMargin = dp(8f) })
+            addView(olifant, LinearLayout.LayoutParams(dp(96f), dp(96f)))
+        }
+        return lof
     }
 
     /** Het woord onder de vraag, zo groot als past (zoals pasWoord). */
@@ -342,6 +372,7 @@ class MainActivity : Activity() {
             keuzeVlakken[i].apply { animate().cancel(); background = vlak(wit, 24f); alpha = 1f; translationX = 0f }
         }
         antwoord.text = ""
+        lof.visibility = View.GONE
         for (v in listOf(vraag, keuzeRij)) pop(v)
         zegVraag()
     }
@@ -381,13 +412,15 @@ class MainActivity : Activity() {
         }
         pasAntwoord()
         pop(antwoord)
-        val praat = kanPraten && zeg("$letter van ${woord.tekst}")
+        lof.visibility = View.VISIBLE
+        pop(lof)
+        val praat = kanPraten && zeg("$letter van ${woord.tekst}. ${getString(R.string.goed_gedaan)}")
         val nr = rondeNr
         spel.postDelayed({
             if (nr != rondeNr || !opSpel) return@postDelayed
             // app op de achtergrond: de volgende ronde (en zijn stem) pas in onStart
             if (zichtbaar) nieuweRonde() else rondeWacht = true
-        }, if (praat) 2400L else 1500L)
+        }, if (praat) 3200L else 1800L)
     }
 
     private fun pop(v: View) {

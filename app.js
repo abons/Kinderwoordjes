@@ -184,6 +184,7 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 // Spel 1 ("letter"): bij een plaatje uit drie letters de beginletter kiezen. Spel 2 ("plaatje"): bij een letter
 // uit drie plaatjes het plaatje kiezen dat ermee begint. Fout schudt en grijst die keuze uit; pas bij goed gaat
 // het (na het woord en "a van appel") verder. Kleine letters, zoals in groep 1-2.
+const lof = $("lof");
 const spel = $("spel"), vraag = $("vraag"), antwoord = $("antwoord"), keuzes = $("keuzes");
 const beginLetter = (w) => w[0].toLowerCase();
 const ALFABET = (() => {
@@ -241,6 +242,7 @@ function nieuweRonde() {
     keuzes.innerHTML = ronde.keuzes.map(([kw, ki]) => `<button class="keuze" aria-label="${kw}"><img src="img/${ki}.svg" alt=""></button>`).join("");
   }
   antwoord.textContent = "";
+  lof.classList.remove("aan");
   [...keuzes.children].forEach((b, i) => opTik(b, () => kies(i, b)));
   for (const el of [vraag, keuzes]) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
   zegVraag();
@@ -263,12 +265,13 @@ function kies(i, b) {
   b.classList.add("goed");
   antwoord.innerHTML = `<b>${ronde.woord[0]}</b>${ronde.woord.slice(1)}`;
   animeerEen(antwoord, "pop");
-  zeg(`${ronde.letter} van ${ronde.woord}`);
+  lof.classList.add("aan");
+  zeg(`${ronde.letter} van ${ronde.woord}. Heel goed gedaan!`);
   const nr = rondeNr;
   const verder = () => { if (nr === rondeNr && spel.classList.contains("on")) nieuweRonde(); };
   // tabblad weg of telefoon op slot: de volgende ronde (en zijn stem) pas als je terugkomt
   setTimeout(() => document.hidden ? document.addEventListener("visibilitychange", verder, { once: true }) : verder(),
-    kanPraten() ? 2400 : 1500);
+    kanPraten() ? 3200 : 1800);
 }
 
 const cats = $("cats");

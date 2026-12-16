@@ -68,6 +68,14 @@
     #antwoord { font-size:clamp(28px,10vh,80px); }
     .keuze { width:min(16vw,26vh); font-size:min(11vw,17vh); }
   }
+  /* beloning: een olifantje rechtsonder met een ballon, zolang het goede antwoord er staat */
+  #lof { position:absolute; right:calc(env(safe-area-inset-right) + 12px); bottom:calc(env(safe-area-inset-bottom) + 12px);
+    display:flex; flex-direction:column; align-items:flex-end; pointer-events:none; visibility:hidden; }
+  #lof.aan { visibility:visible; animation:pop .4s cubic-bezier(.3,1.6,.6,1); }
+  #lof img { width:min(26vw,16vh); aspect-ratio:1; filter:drop-shadow(0 6px 0 rgba(0,0,0,.12)); }
+  .ballon { position:relative; background:var(--card); box-shadow:var(--shadow); border-radius:18px; padding:8px 14px;
+    font-size:clamp(16px,4.2vw,26px); font-weight:bold; color:#2e7d32; margin-bottom:10px; }
+  .ballon::after { content:""; position:absolute; right:26px; bottom:-9px; border:10px solid transparent; border-top-color:var(--card); border-bottom:0; }
   @keyframes nee { 20% { translate:-10px; } 40% { translate:10px; } 60% { translate:-6px; } 80% { translate:6px; } }
   @media (prefers-reduced-motion: reduce) { .pop, .zeg, .keuze.fout, .keuze.goed { animation:flits .3s; } }
   @keyframes flits { 50% { opacity:.55; } }
@@ -88,6 +96,7 @@
   <div id="vraag"></div>
   <div id="antwoord"></div>
   <div id="keuzes"></div>
+  <div id="lof" aria-hidden="true"><div class="ballon">Heel goed gedaan!</div><img src="img/1f418.svg" alt=""></div>
 </section>
 <script src="words.js"></script>
 <script src="app.js"></script>
