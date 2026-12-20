@@ -15,11 +15,3 @@ Alleen wat nog open is; de geschiedenis staat in git.
   alleen daar; CI is groen op Android 6, 10 en 14). De eerste release komt dan op
   <https://github.com/abons/Kinderwoordjes/releases/latest/download/kinderwoordjes.apk>.
 
-## Voorlezen
-
-- [ ] **Geluid viel een keer weg, web én Android tegelijk** (2026-10-11). Icoon stond op 🔊, woord
-  ging gewoon verder zonder stem. Opgelost door het toestel te herstarten en andere apps te sluiten,
-  dus vermoedelijk een vastgelopen spraakdienst en geen codefout (Android sinds 2026-10-01
-  ongewijzigd, web-merge `5e5df2d` raakt het voorlezen niet). Alleen oppakken als het terugkomt:
-  dan kijken of de apps zich kunnen herstellen (Android: `spraakKapot` → `startStem()` bij elke
-  tik i.p.v. per categorie; web: `resume()`-regel in `zeg()` verdacht).
