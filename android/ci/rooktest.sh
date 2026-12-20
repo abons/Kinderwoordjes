@@ -52,7 +52,7 @@ for _ in $(seq 1 15); do
   if read -r GX GY < <(midden "Got it"); then echo "melding schermvullend weggetikt"; adb shell input tap "$GX" "$GY"; fi
   sleep 2
 done
-[ -n "${X:-}" ] || { echo "FOUT: tegel Dieren niet gevonden"; ui | head -c 1500; adb logcat -d | tail -30; exit 1; }
+[ -n "${X:-}" ] || { echo "FOUT: tegel Dieren niet gevonden"; vooraan; adb logcat -d | grep -iE "kinderwoordjes|FATAL|ANR|am_crash|am_proc_died|am_kill|am_finish|am_pause|am_resume" | tail -60; exit 1; }
 echo "tegel Dieren op $X,$Y: 1,5 s ingedrukt"
 houd "$X" "$Y"
 shot 2-kaart
