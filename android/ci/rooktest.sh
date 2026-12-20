@@ -8,7 +8,18 @@ PKG=com.hrbons.kinderwoordjes
 
 mkdir -p shots
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
-ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb shell cat /sdcard/ui.xml; }
+# uiautomator dump faalt op Android 6 af en toe (geen "idle state", of alleen het systeemvenster): drie keer
+# proberen en nooit de hele test laten ploffen op een mislukte dump.
+ui() {
+  local i
+  for i in 1 2 3; do
+    if adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+      adb shell cat /sdcard/ui.xml | grep -q "$PKG" && { adb shell cat /sdcard/ui.xml; return 0; }
+    fi
+    sleep 1.5
+  done
+  adb shell cat /sdcard/ui.xml 2>/dev/null || true
+}
 # midden van het element met deze content-desc of tekst
 midden() {
   ui | perl -ne 'while (/<node [^>]*?(?:content-desc|text)="(?i:\Q'"$1"'\E)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g) { print int(($1+$3)/2), " ", int(($2+$4)/2), "\n"; exit }'
@@ -32,7 +43,7 @@ for _ in 1 2 3 4 5 6; do
   if read -r X Y < <(midden "Got it"); then echo "melding schermvullend weggetikt"; adb shell input tap "$X" "$Y"; sleep 1.5; shot 1b-home; break; fi
   sleep 1
 done
-echo "--- schermindeling ---"; ui | sed 's/<node /\n<node /g' | grep -o '<node [^>]*' | sed -E 's/ (checkable|checked|clickable|enabled|focusable|focused|scrollable|long-clickable|password|selected|resource-id|index)="[^"]*"//g' | head -60; echo "---"
+echo "--- schermindeling ---"; ui | sed 's/<node /\n<node /g' | grep -o '<node [^>]*' | sed -E 's/ (checkable|checked|clickable|enabled|focusable|focused|scrollable|long-clickable|password|selected|resource-id|index)="[^"]*"//g' | head -60 || true; echo "---"
 
 # Op Android 6 ziet uiautomator soms alleen het systeemvenster van de melding (package="android"), ook als hij
 # al weg lijkt: dus tot 30 s blijven proberen, en "Got it" onderweg wegtikken.
