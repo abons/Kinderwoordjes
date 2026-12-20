@@ -14,8 +14,6 @@ Alleen wat nog open is; de geschiedenis staat in git.
 - [ ] **Daarna branch `ccr-0bebe42e-y28r1y` samenvoegen in `Main`** (de Android-app staat nog
   alleen daar; CI is groen op Android 6, 10 en 14). De eerste release komt dan op
   <https://github.com/abons/Kinderwoordjes/releases/latest/download/kinderwoordjes.apk>.
-- [ ] Op een echte telefoon proberen, vooral het voorlezen met de Nederlandse stem (de emulators in
-  CI hebben die niet) en de melding "Volledig scherm" die je de eerste keer wegtikt.
 
 ## Voorlezen
 
