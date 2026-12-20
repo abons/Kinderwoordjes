@@ -34,7 +34,14 @@ for _ in 1 2 3 4 5 6; do
 done
 echo "--- schermindeling ---"; ui | sed 's/<node /\n<node /g' | grep -o '<node [^>]*' | sed -E 's/ (checkable|checked|clickable|enabled|focusable|focused|scrollable|long-clickable|password|selected|resource-id|index)="[^"]*"//g' | head -60; echo "---"
 
-read -r X Y < <(midden Dieren) || { echo "FOUT: tegel Dieren niet gevonden"; exit 1; }
+# Op Android 6 ziet uiautomator soms alleen het systeemvenster van de melding (package="android"), ook als hij
+# al weg lijkt: dus tot 30 s blijven proberen, en "Got it" onderweg wegtikken.
+for _ in $(seq 1 15); do
+  if read -r X Y < <(midden Dieren); then break; fi
+  if read -r GX GY < <(midden "Got it"); then echo "melding schermvullend weggetikt"; adb shell input tap "$GX" "$GY"; fi
+  sleep 2
+done
+[ -n "${X:-}" ] || { echo "FOUT: tegel Dieren niet gevonden"; ui | head -c 1500; adb logcat -d | tail -30; exit 1; }
 echo "tegel Dieren op $X,$Y: 1,5 s ingedrukt"
 houd "$X" "$Y"
 shot 2-kaart
